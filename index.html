@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Separation Report Viewer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root{--bg:#F0F4F8;--surface:#fff;--border:#E2E8F0;--text:#1A202C;--muted:#718096;--accent:#3B5BDB;--accent2:#E8EDFF;--shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.05);--radius:10px;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  header{background:var(--accent);padding:0 32px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(59,91,219,.35);}
+  .logo{display:flex;align-items:center;gap:10px;}
+  .logo-text{color:#fff;font-weight:700;font-size:15px;}
+  .logo-sub{color:rgba(255,255,255,.65);font-size:12px;}
+  #ref-badge{background:rgba(255,255,255,.18);color:#fff;font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;display:none;}
+  #upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 56px);padding:40px 20px;gap:24px;}
+  .upload-card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:48px;max-width:560px;width:100%;text-align:center;}
+  .upload-icon{width:64px;height:64px;background:var(--accent2);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;}
+  .upload-card h2{font-size:22px;font-weight:700;margin-bottom:8px;}
+  .upload-card p{color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:28px;}
+  .drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:36px 24px;cursor:pointer;transition:all .2s;margin-bottom:16px;}
+  .drop-zone:hover,.drop-zone.dragover{border-color:var(--accent);background:var(--accent2);}
+  .drop-zone input{display:none;}
+  .drop-zone-label{font-size:14px;color:var(--muted);}
+  .drop-zone-label strong{color:var(--accent);cursor:pointer;}
+  .date-row{display:flex;gap:12px;align-items:flex-end;margin-top:16px;flex-wrap:wrap;}
+  .field-group{flex:1;min-width:130px;text-align:left;}
+  .field-group label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;}
+  .field-group input[type=date]{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;color:var(--text);outline:none;transition:border-color .2s;}
+  .field-group input[type=date]:focus{border-color:var(--accent);}
+  .date-sep{align-self:center;padding-bottom:2px;color:var(--muted);font-size:18px;font-weight:300;margin-top:20px;}
+  .btn-primary{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s;white-space:nowrap;}
+  .btn-primary:hover{opacity:.88;}
+  .btn-primary:disabled{opacity:.45;cursor:default;}
+  #file-chosen{font-size:13px;color:#2F855A;font-weight:500;min-height:18px;margin-top:8px;}
+  #date-error{font-size:13px;color:#E53E3E;font-weight:500;min-height:18px;margin-top:6px;display:none;}
+  #app-screen{display:none;padding:28px 32px;max-width:1600px;margin:0 auto;}
+  .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px;}
+  .stat-card{background:var(--surface);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);border-left:4px solid transparent;}
+  .stat-card.blue{border-left-color:var(--accent);}
+  .stat-card.green{border-left-color:#38A169;}
+  .stat-card.orange{border-left-color:#DD6B20;}
+  .stat-card.red{border-left-color:#E53E3E;}
+  .stat-num{font-size:28px;font-weight:700;line-height:1;margin-bottom:4px;}
+  .stat-label{font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px;}
+  .controls{background:var(--surface);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);margin-bottom:24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+  .search-wrap{flex:1;min-width:220px;position:relative;}
+  .search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;}
+  .search-wrap input{width:100%;padding:9px 12px 9px 36px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;outline:none;transition:border-color .2s;}
+  .search-wrap input:focus{border-color:var(--accent);}
+  select.filter-sel{padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;outline:none;background:#fff;cursor:pointer;}
+  .btn-outline{padding:9px 16px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;color:var(--text);transition:all .15s;display:flex;align-items:center;gap:6px;}
+  .btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+  .result-count{font-size:13px;color:var(--muted);padding:0 4px;}
+  .table-wrap{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:auto;}
+  table{width:100%;border-collapse:collapse;min-width:1100px;}
+  thead th{background:#F7FAFC;padding:11px 13px;text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2;}
+  thead th.num-col{width:52px;text-align:center;}
+  tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+  tbody tr:last-child{border-bottom:none;}
+  tbody tr:hover{background:#F7FAFC;}
+  tbody td{padding:11px 13px;font-size:13px;vertical-align:middle;}
+  td.num-col{text-align:center;color:var(--muted);font-size:12px;}
+  .emp-code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);font-weight:500;background:var(--accent2);padding:2px 7px;border-radius:5px;white-space:nowrap;}
+  .emp-name{font-weight:500;white-space:nowrap;}
+  .email-link{color:var(--muted);font-size:12px;text-decoration:none;}
+  .email-link:hover{color:var(--accent);}
+  .lwd-cell{font-size:12px;white-space:nowrap;font-family:'JetBrains Mono',monospace;color:#2D3748;}
+  .status-badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;}
+  .s-approved{background:#C6F6D5;color:#22543D;}
+  .s-pending{background:#FEFCBF;color:#744210;}
+  .s-revoked{background:#FED7D7;color:#742A2A;}
+  .s-other{background:#E2E8F0;color:#4A5568;}
+  .zone-pill{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:#EBF4FF;color:#2B6CB0;white-space:nowrap;}
+  .empty-msg{text-align:center;padding:48px 20px;color:var(--muted);font-size:15px;}
+  @media(max-width:768px){#app-screen{padding:12px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+    </svg>
+    <div>
+      <div class="logo-text">Separation Report Viewer</div>
+      <div class="logo-sub">IT Clearance — Employee Exit Tracker</div>
+    </div>
+  </div>
+  <div id="ref-badge">📅 <span id="ref-display"></span></div>
+</header>
+
+<!-- UPLOAD -->
+<div id="upload-screen">
+  <div class="upload-card">
+    <div class="upload-icon">
+      <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="#3B5BDB" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+    </div>
+    <h2>Load Separation Report</h2>
+    <p>Upload your HR Excel file and choose a date range. Employees whose <strong>Last Working Day</strong> falls within the range will be shown.</p>
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv"/>
+      <div class="drop-zone-label">
+        <svg style="display:block;margin:0 auto 10px" width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#CBD5E0" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+        </svg>
+        Drop your <strong onclick="document.getElementById('file-input').click()">Excel / CSV file</strong> here<br>
+        <span style="font-size:12px">Supports .xlsx · .xls · .csv</span>
+      </div>
+    </div>
+    <div id="file-chosen"></div>
+    <div class="date-row">
+      <div class="field-group">
+        <label>From Date (LWD)</label>
+        <input type="date" id="from-date-input"/>
+      </div>
+      <div class="date-sep">→</div>
+      <div class="field-group">
+        <label>To Date (LWD)</label>
+        <input type="date" id="to-date-input"/>
+      </div>
+      <button class="btn-primary" id="load-btn" disabled>View Report →</button>
+    </div>
+    <div id="date-error">⚠ "From Date" must be on or before "To Date".</div>
+  </div>
+  <div style="text-align:center;font-size:12px;color:#A0AEC0;max-width:400px">
+    Your file is processed entirely in the browser — no data leaves your machine.
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <div class="stats-row" id="stats-row"></div>
+  <div class="controls">
+    <div class="search-wrap">
+      <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input type="text" id="search-input" placeholder="Search name, emp ID, email…"/>
+    </div>
+    <select class="filter-sel" id="status-filter"><option value="">All Statuses</option></select>
+    <select class="filter-sel" id="zone-filter"><option value="">All Zones</option></select>
+    <select class="filter-sel" id="emp-status-filter"><option value="">All Emp. Status</option></select>
+    <span class="result-count" id="result-count"></span>
+    <button class="btn-outline" onclick="exportCSV()">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+      </svg>Export CSV
+    </button>
+    <button class="btn-outline" onclick="resetApp()">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+      </svg>New File
+    </button>
+  </div>
+  <div class="table-wrap">
+    <table id="main-table">
+      <thead>
+        <tr>
+          <th class="num-col">No</th>
+          <th>Employee ID</th>
+          <th>Full Name</th>
+          <th>Official Email ID</th>
+          <th>Employment Status</th>
+          <th>Zone</th>
+          <th>Office Location</th>
+          <th>Current Designation</th>
+          <th>LWD</th>
+          <th>Direct Manager Name</th>
+          <th>Manager Email ID</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+  <div id="empty-msg" class="empty-msg" style="display:none">No employees match your filters.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+let allRows = [];
+let fromDate = null, toDate = null;
+
+const today = new Date();
+const fromInput = document.getElementById('from-date-input');
+const toInput   = document.getElementById('to-date-input');
+const dateError = document.getElementById('date-error');
+const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+fromInput.value = firstOfMonth.toISOString().slice(0,10);
+toInput.value   = today.toISOString().slice(0,10);
+
+const fileInput  = document.getElementById('file-input');
+const dropZone   = document.getElementById('drop-zone');
+const loadBtn    = document.getElementById('load-btn');
+const fileChosen = document.getElementById('file-chosen');
+let selectedFile = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); if(e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => { if(fileInput.files[0]) selectFile(fileInput.files[0]); });
+
+function selectFile(f){ selectedFile=f; fileChosen.textContent='✓ '+f.name; loadBtn.disabled=false; }
+
+function parseDateInput(v){ const p=v.split('-'); return new Date(+p[0],+p[1]-1,+p[2],0,0,0,0); }
+
+loadBtn.addEventListener('click', () => {
+  if(!selectedFile) return;
+  fromDate = parseDateInput(fromInput.value);
+  toDate   = parseDateInput(toInput.value);
+  if(fromDate > toDate){ dateError.style.display='block'; return; }
+  dateError.style.display='none';
+  readFile(selectedFile);
+});
+[fromInput,toInput].forEach(el=>el.addEventListener('change',()=>{
+  if(fromInput.value&&toInput.value) dateError.style.display=parseDateInput(fromInput.value)>parseDateInput(toInput.value)?'block':'none';
+}));
+
+function readFile(file){
+  loadBtn.disabled=true; loadBtn.textContent='Loading…';
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true,dateNF:'yyyy-mm-dd'});
+      let sheetName=wb.SheetNames[0];
+      if(wb.SheetNames.includes('Data')) sheetName='Data';
+      else{
+        let mx=0;
+        wb.SheetNames.forEach(n=>{const r=XLSX.utils.decode_range(wb.Sheets[n]['!ref']||'A1:A1'); const c=r.e.r-r.s.r; if(c>mx){mx=c;sheetName=n;}});
+      }
+      const ws=wb.Sheets[sheetName];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      let hdr=0;
+      for(let i=0;i<Math.min(10,raw.length);i++){
+        const rl=raw[i].map(c=>String(c).toLowerCase().trim());
+        if(rl.filter(c=>['employee','email','lwd','last working','status'].some(k=>c.includes(k))).length>=2){hdr=i;break;}
+      }
+      const rows=XLSX.utils.sheet_to_json(ws,{defval:'',range:hdr,raw:false});
+      const rowsR=XLSX.utils.sheet_to_json(ws,{defval:'',range:hdr,raw:true});
+      processRows(rows,rowsR);
+    }catch(err){
+      alert('Could not read file: '+err.message);
+      loadBtn.disabled=false; loadBtn.textContent='View Report →';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseDate(val){
+  if(val===null||val===undefined||val==='') return null;
+  if(val instanceof Date){ if(isNaN(val)) return null; return new Date(val.getFullYear(),val.getMonth(),val.getDate()); }
+  if(typeof val==='number'&&val>1000&&val<200000){
+    const ep=new Date(Date.UTC(1899,11,30));
+    const d=new Date(ep.getTime()+val*86400000);
+    return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+  }
+  if(typeof val==='string'){
+    const s=val.trim();
+    if(!s||s==='NaN') return null;
+    if(/^\d{4}-\d{2}-\d{2}/.test(s)){const p=s.slice(0,10).split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+    if(/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(s)){const p=s.split(/[\/\-]/);return new Date(+p[2],+p[1]-1,+p[0]);}
+    const d=new Date(s);
+    if(!isNaN(d)) return new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  }
+  return null;
+}
+
+function fmtDate(d){ if(!d) return '—'; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+
+function findCol(headers,candidates){
+  const h=headers.map(x=>String(x||'').toLowerCase().trim());
+  for(const c of candidates){
+    const i=h.findIndex(x=>x.includes(c.toLowerCase()));
+    if(i!==-1) return headers[i];
+  }
+  return null;
+}
+
+function processRows(rows,rowsR){
+  if(!rows.length){alert('No data rows found.');return;}
+  const H=Object.keys(rows[0]);
+
+  // Map all needed columns
+  const kId    = findCol(H,['employee id','emp id','empid','employee_id']);
+  const kName  = findCol(H,['employee name','full name','emp name','name']);
+  const kEmail = findCol(H,['official email','email id','official_email']);
+  const kEmpSt = findCol(H,['employment status','emp status']);
+  const kZone  = findCol(H,['zone']);
+  const kLoc   = findCol(H,['current office area','office area','office location','location']);
+  const kDesig = findCol(H,['current designation','designation']);
+  const kLwd   = findCol(H,['final last working day','last working day','lwd']);
+  const kMgrNm = findCol(H,['direct manager name','manager name']);
+  const kMgrEm = findCol(H,['direct manager email','manager email']);
+  const kStatus= findCol(H,['status']);
+
+  const seen=new Set();
+  allRows=[];
+
+  rows.forEach((r,idx)=>{
+    const lwdF=kLwd?r[kLwd]:null;
+    const lwdR=kLwd&&rowsR[idx]?rowsR[idx][kLwd]:null;
+    let lwd=parseDate(lwdF);
+    if(!lwd) lwd=parseDate(lwdR);
+    if(!lwd) return;
+    if(lwd<fromDate||lwd>toDate) return;
+
+    const empId=kId?String(r[kId]||'').trim():'';
+    const key=empId+'|'+lwd.getTime()+'|'+(kName?String(r[kName]||'').trim():'');
+    if(seen.has(key)) return;
+    seen.add(key);
+
+    allRows.push({
+      empId,
+      name   : kName  ? String(r[kName] ||'').trim():'',
+      email  : kEmail ? String(r[kEmail]||'').trim():'',
+      empSt  : kEmpSt ? String(r[kEmpSt]||'').trim():'',
+      zone   : kZone  ? String(r[kZone] ||'').trim():'',
+      loc    : kLoc   ? String(r[kLoc]  ||'').trim():'',
+      desig  : kDesig ? String(r[kDesig]||'').trim():'',
+      lwd, lwdStr: fmtDate(lwd), lwdTime: lwd.getTime(),
+      mgrName: kMgrNm ? String(r[kMgrNm]||'').trim():'',
+      mgrEmail: kMgrEm? String(r[kMgrEm]||'').trim():'',
+      status : kStatus? String(r[kStatus]||'').trim():'',
+    });
+  });
+
+  allRows.sort((a,b)=>a.lwdTime-b.lwdTime||a.name.localeCompare(b.name));
+
+  if(!allRows.length){
+    alert(`No employees found with LWD between ${fmtDate(fromDate)} and ${fmtDate(toDate)}.\n\nCheck your date range or file.`);
+    loadBtn.disabled=false; loadBtn.textContent='View Report →';
+    return;
+  }
+
+  // Populate filters
+  const populate=(selId,vals)=>{
+    const s=document.getElementById(selId);
+    const cur=s.options[0].text;
+    s.innerHTML=`<option value="">${cur}</option>`;
+    [...new Set(vals.filter(Boolean))].sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o);});
+  };
+  populate('status-filter', allRows.map(r=>r.status));
+  populate('zone-filter',   allRows.map(r=>r.zone));
+  populate('emp-status-filter', allRows.map(r=>r.empSt));
+
+  document.getElementById('upload-screen').style.display='none';
+  document.getElementById('app-screen').style.display='block';
+  document.getElementById('ref-badge').style.display='inline-block';
+  document.getElementById('ref-display').textContent=fmtDate(fromDate)+' → '+fmtDate(toDate);
+
+  renderAll();
+}
+
+function getFiltered(){
+  const q=document.getElementById('search-input').value.toLowerCase();
+  const st=document.getElementById('status-filter').value;
+  const zo=document.getElementById('zone-filter').value;
+  const es=document.getElementById('emp-status-filter').value;
+  return allRows.filter(r=>{
+    if(q&&!r.name.toLowerCase().includes(q)&&!r.empId.toLowerCase().includes(q)&&!r.email.toLowerCase().includes(q)&&!r.mgrName.toLowerCase().includes(q)) return false;
+    if(st&&r.status!==st) return false;
+    if(zo&&r.zone!==zo) return false;
+    if(es&&r.empSt!==es) return false;
+    return true;
+  });
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function statusClass(s){
+  if(!s) return 's-other';
+  const l=s.toLowerCase();
+  if(l.startsWith('approved')) return 's-approved';
+  if(l.includes('pending'))    return 's-pending';
+  if(l.includes('revok'))      return 's-revoked';
+  return 's-other';
+}
+
+function renderAll(){
+  const rows=getFiltered();
+  const approved=rows.filter(r=>r.status.toLowerCase().startsWith('approved')).length;
+  const pending =rows.filter(r=>r.status.toLowerCase().includes('pending')).length;
+  const revoked =rows.filter(r=>r.status.toLowerCase().includes('revok')).length;
+
+  document.getElementById('stats-row').innerHTML=`
+    <div class="stat-card blue"><div class="stat-num">${rows.length}</div><div class="stat-label">Total Employees</div></div>
+    <div class="stat-card green"><div class="stat-num">${approved}</div><div class="stat-label">Approved</div></div>
+    <div class="stat-card orange"><div class="stat-num">${pending}</div><div class="stat-label">Pending</div></div>
+    <div class="stat-card red"><div class="stat-num">${revoked}</div><div class="stat-label">Revoked</div></div>
+  `;
+  document.getElementById('result-count').textContent=rows.length+' employees';
+
+  const tbody=document.getElementById('table-body');
+  const emptyMsg=document.getElementById('empty-msg');
+  const tbl=document.getElementById('main-table');
+
+  if(!rows.length){
+    tbody.innerHTML='';
+    tbl.style.display='none';
+    emptyMsg.style.display='block';
+    return;
+  }
+  tbl.style.display='';
+  emptyMsg.style.display='none';
+
+  tbody.innerHTML=rows.map((r,i)=>`
+    <tr>
+      <td class="num-col">${i+1}</td>
+      <td><span class="emp-code">${esc(r.empId)}</span></td>
+      <td><span class="emp-name">${esc(r.name)}</span></td>
+      <td><a class="email-link" href="mailto:${esc(r.email)}">${esc(r.email)}</a></td>
+      <td><span class="status-badge ${r.empSt.toLowerCase()==='active'?'s-approved':'s-other'}">${esc(r.empSt||'—')}</span></td>
+      <td><span class="zone-pill">${esc(r.zone||'—')}</span></td>
+      <td style="font-size:12px;color:#4A5568">${esc(r.loc||'—')}</td>
+      <td style="font-size:12px">${esc(r.desig||'—')}</td>
+      <td><span class="lwd-cell">${esc(r.lwdStr)}</span></td>
+      <td style="font-size:12px;font-weight:500">${esc(r.mgrName||'—')}</td>
+      <td><a class="email-link" href="mailto:${esc(r.mgrEmail)}">${esc(r.mgrEmail||'—')}</a></td>
+    </tr>`).join('');
+}
+
+document.getElementById('search-input').addEventListener('input',renderAll);
+document.getElementById('status-filter').addEventListener('change',renderAll);
+document.getElementById('zone-filter').addEventListener('change',renderAll);
+document.getElementById('emp-status-filter').addEventListener('change',renderAll);
+
+function exportCSV(){
+  const rows=getFiltered();
+  const lines=[['No','Employee ID','Full Name','Official Email ID','Employment Status','Zone','Office Location','Current Designation','LWD','Direct Manager Name','Manager Email ID']];
+  rows.forEach((r,i)=>lines.push([i+1,r.empId,r.name,r.email,r.empSt,r.zone,r.loc,r.desig,r.lwdStr,r.mgrName,r.mgrEmail]));
+  const csv=lines.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`Separation_${fromDate.toISOString().slice(0,10)}_to_${toDate.toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function resetApp(){
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('upload-screen').style.display='flex';
+  document.getElementById('ref-badge').style.display='none';
+  fileChosen.textContent='';
+  loadBtn.disabled=true; loadBtn.textContent='View Report →';
+  fileInput.value=''; selectedFile=null; allRows=[];
+  dateError.style.display='none';
+}
+</script>
+</body>
+</html>
